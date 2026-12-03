@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kebun Buah Roh — Game Edukasi PAK Kelas 5</title>
+  <!-- Memuat Tailwind CSS untuk tata letak responsif -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Memuat Tone.js untuk efek suara interaktif tanpa file eksternal -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Memuat Google Fonts: Fredoka untuk judul ceria & Inter untuk keterbacaan -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Pengaturan dasar font dan tema kebun terang */
+    :root {
+      --bg-sky-top: #e0f2fe;
+      --bg-sky-bottom: #fef9c3;
+      --card-surface: rgba(255, 255, 255, 0.92);
+      --ink-primary: #1e293b;
+      --ink-secondary: #475569;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(180deg, var(--bg-sky-top) 0%, #ecfccb 58%, var(--bg-sky-bottom) 100%);
+      min-height: 100vh;
+      color: var(--ink-primary);
+      overflow-x: hidden;
+      user-select: none;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', cursive, sans-serif;
+    }
+
+    /* Efek tombol game dengan bayangan dan animasi tekan */
+    .game-btn {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.15s ease;
+    }
+
+    .game-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.03);
+    }
+
+    .game-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+    }
+
+    /* Animasi mengambang lembut untuk elemen dekoratif dan buah */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    .animate-float {
+      animation: floatSlow 3.2s ease-in-out infinite;
+    }
+
+    /* Animasi getar saat pilihan kurang tepat */
+    @keyframes shakeSoft {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    .animate-shake {
+      animation: shakeSoft 0.36s ease-in-out;
+    }
+
+    /* Canvas responsif memenuhi lebar wadah */
+    #gardenCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-200 selection:text-emerald-950">
+  <!-- Wadah Utama Aplikasi -->
+  <div id="app" class="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 min-h-screen flex flex-col">
+
+    <!-- Header Atas: Judul Game, Ayat Kunci & Kontrol Suara -->
+    <header class="bg-white/90 backdrop-blur border-2 border-emerald-200 rounded-3xl shadow-md px-4 sm:px-6 py-3.5 mb-4 flex flex-col md:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-3 text-center md:text-left">
+        <!-- Ikon Pohon Buah Roh (SVG) -->
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-inner shrink-0">
+          <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22v-7" />
+            <path d="M12 15a6 6 0 0 1-6-6c0-3.5 3-6 6-6s6 2.5 6 6a6 6 0 0 1-6 6Z" />
+            <circle cx="9" cy="9" r="1.3" fill="currentColor" />
+            <circle cx="14.5" cy="8.5" r="1.3" fill="currentColor" />
+            <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <div class="inline-flex items-center gap-2 bg-amber-100 text-amber-800 text-xs font-semibold px-2.5 py-0.5 rounded-full mb-0.5">
+            <span>PAK Kelas 5 SD</span>
+            <span>•</span>
+            <span>Galatia 5:22–23</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">
+            Kebun Buah Roh
+          </h1>
+        </div>
+      </div>
+
+      <!-- Tombol Navigasi & Suara -->
+      <div class="flex flex-wrap items-center justify-center gap-2">
+        <button id="btnSoundToggle" type="button" onclick="toggleSound()" class="game-btn bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-2xl shadow-sm flex items-center gap-1.5 cursor-pointer" aria-label="Aktifkan atau matikan suara">
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">Suara Aktif</span>
+        </button>
+        <button id="btnGuideModal" type="button" onclick="openGuideModal()" class="game-btn bg-sky-100 hover:bg-sky-200 text-sky-800 border border-sky-300 font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-2xl shadow-sm flex items-center gap-1.5 cursor-pointer">
+          <span>📖</span>
+          <span>9 Buah Roh</span>
+        </button>
+        <button id="btnResetGame" type="button" onclick="goToMenu()" class="game-btn bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs sm:text-sm px-3.5 py-2 rounded-2xl shadow-[0_3px_0_#047857] flex items-center gap-1.5 cursor-pointer">
+          <span>🏠</span>
+          <span>Menu Utama</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Bilah Status Permainan (Muncul saat bermain) -->
+    <section id="hudBar" class="hidden bg-white/95 backdrop-blur border-2 border-amber-200 rounded-2xl shadow-sm px-4 py-2.5 mb-4">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-center text-center sm:text-left">
+        <div class="bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
+          <div class="text-[11px] uppercase tracking-wider font-semibold text-amber-700">Poin Berkat</div>
+          <div id="hudScore" class="text-lg font-bold text-amber-900 font-display">0</div>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5">
+          <div class="text-[11px] uppercase tracking-wider font-semibold text-emerald-700">Buah Terkumpul</div>
+          <div id="hudCollected" class="text-lg font-bold text-emerald-900 font-display">0 / 9</div>
+        </div>
+        <div class="bg-sky-50 border border-sky-200 rounded-xl px-3 py-1.5">
+          <div class="text-[11px] uppercase tracking-wider font-semibold text-sky-700">Semangat (Nyawa)</div>
+          <div id="hudLives" class="text-lg font-bold text-rose-500 font-display">❤️❤️❤️</div>
+        </div>
+        <div class="bg-purple-50 border border-purple-200 rounded-xl px-3 py-1.5">
+          <div class="text-[11px] uppercase tracking-wider font-semibold text-purple-700">Misi Ronde</div>
+          <div id="hudRound" class="text-lg font-bold text-purple-900 font-display">1 / 6</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Kotak Pesan / Notifikasi Ramah (Pengganti alert) -->
+    <div id="messageBanner" class="hidden mb-4 rounded-2xl px-4 py-3 text-sm font-medium border shadow-sm flex items-center justify-between gap-3 transition-all">
+      <div id="messageBannerText" class="flex items-center gap-2"></div>
+      <button type="button" onclick="hideBanner()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-black/5 hover:bg-black/10 cursor-pointer">Tutup</button>
+    </div>
+
+    <!-- LAYAR 1: MENU UTAMA -->
+    <main id="screenMenu" class="flex-1 flex flex-col justify-center">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <!-- Kolom Kiri: Pengantar & Pilih Mode -->
+        <div class="lg:col-span-7 bg-white/92 backdrop-blur border-2 border-emerald-200 rounded-3xl p-5 sm:p-7 shadow-lg flex flex-col justify-between">
+          <div>
+            <span class="inline-block bg-emerald-100 text-emerald-800 font-semibold text-xs sm:text-sm px-3.5 py-1 rounded-full mb-3">
+              🌱 Belajar Sambil Bermain
+            </span>
+            <h2 class="text-2xl sm:text-4xl font-bold text-slate-800 leading-tight mb-3">
+              Tumbuhkan <span class="text-emerald-600">9 Buah Roh</span> dalam Hidup Sehari-hari!
+            </h2>
+            <p class="text-slate-600 text-sm sm:text-base leading-relaxed mb-5">
+              Di kelas 5, kita belajar bahwa hidup yang dipimpin Roh Kudus menghasilkan buah yang manis bagi sesama.
+              Bacalah setiap cerita pendek, lalu tangkap atau pilih <strong>Buah Roh</strong> yang paling tepat!
+            </p>
+
+            <!-- Ringkasan 9 Buah Roh mini -->
+            <div class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 mb-6">
+              <div class="text-xs font-bold uppercase tracking-wider text-amber-800 mb-2.5">
+                Daftar 9 Buah Roh (Galatia 5:22–23)
+              </div>
+              <div id="menuFruitChips" class="flex flex-wrap gap-1.5">
+                <!-- Diisi otomatis lewat JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Pilihan Mode Bermain -->
+          <div class="space-y-3">
+            <div class="text-sm font-bold text-slate-700">Pilih Mode Permainan:</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button type="button" onclick="startGame('garden')" class="game-btn bg-gradient-to-r from-emerald-500 to-teal-600 text-white rounded-2xl p-4 text-left shadow-[0_5px_0_#0f766e] cursor-pointer">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-2xl">🧺</span>
+                  <span class="text-xs font-bold bg-white/25 px-2.5 py-0.5 rounded-full">Mode Aksi</span>
+                </div>
+                <div class="font-display text-lg font-bold">Tangkap di Kebun</div>
+                <p class="text-xs text-emerald-50 mt-0.5 leading-relaxed">
+                  Gerakkan keranjang di kebun dan tangkap Buah Roh sesuai situasi cerita!
+                </p>
+              </button>
+
+              <button type="button" onclick="startGame('quiz')" class="game-btn bg-gradient-to-r from-amber-400 to-orange-500 text-slate-900 rounded-2xl p-4 text-left shadow-[0_5px_0_#c2410c] cursor-pointer">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-2xl">💡</span>
+                  <span class="text-xs font-bold bg-white/40 px-2.5 py-0.5 rounded-full">Mode Cerita</span>
+                </div>
+                <div class="font-display text-lg font-bold">Tantangan Cerita</div>
+                <p class="text-xs text-slate-900/85 mt-0.5 leading-relaxed">
+                  Fokus membaca kisah sekolah, keluarga, dan teman lalu pilih Buah Roh terbaik.
+                </p>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Kolom Kanan: Ilustrasi Pohon Roh Interaktif -->
+        <div class="lg:col-span-5 bg-gradient-to-b from-sky-100 via-emerald-50 to-amber-100 border-2 border-emerald-200 rounded-3xl p-5 sm:p-6 shadow-lg flex flex-col items-center justify-between text-center">
+          <div class="w-full flex items-center justify-between text-xs font-semibold text-emerald-800 bg-white/75 px-3.5 py-2 rounded-2xl border border-emerald-200/80">
+            <span>📖 Galatia 5:22</span>
+            <span class="italic">"Kasih, sukacita, damai sejahtera..."</span>
+          </div>
+
+          <!-- Ilustrasi SVG Pohon Buah Roh -->
+          <div class="my-4 w-full max-w-[290px] animate-float">
+            <svg viewBox="0 0 300 290" class="w-full h-auto drop-shadow-md" role="img" aria-label="Ilustrasi Pohon Buah Roh">
+              <!-- Tanah & Rumput -->
+              <ellipse cx="150" cy="264" rx="125" ry="18" fill="#86efac" />
+              <path d="M35 262 Q150 245 265 262 Q150 278 35 262 Z" fill="#4ade80" />
+
+              <!-- Batang Pohon -->
+              <path d="M132 260 Q138 205 135 160 L165 160 Q162 205 168 260 Z" fill="#92400e" />
+              <path d="M138 195 Q112 175 96 162" stroke="#92400e" stroke-width="10" stroke-linecap="round" fill="none" />
+              <path d="M162 190 Q188 172 206 158" stroke="#92400e" stroke-width="10" stroke-linecap="round" fill="none" />
+
+              <!-- Mahkota Daun Rimbun -->
+              <circle cx="150" cy="105" r="58" fill="#22c55e" />
+              <circle cx="96" cy="126" r="44" fill="#16a34a" />
+              <circle cx="204" cy="126" r="44" fill="#16a34a" />
+              <circle cx="122" cy="82" r="40" fill="#4ade80" />
+              <circle cx="180" cy="84" r="38" fill="#4ade80" />
+
+              <!-- 9 Buah Berwarna -->
+              <circle cx="115" cy="88" r="10" fill="#ef4444" stroke="#fff" stroke-width="2" />
+              <circle cx="152" cy="74" r="10" fill="#facc15" stroke="#fff" stroke-width="2" />
+              <circle cx="186" cy="92" r="10" fill="#38bdf8" stroke="#fff" stroke-width="2" />
+              <circle cx="88" cy="128" r="10" fill="#a855f7" stroke="#fff" stroke-width="2" />
+              <circle cx="126" cy="122" r="10" fill="#f97316" stroke="#fff" stroke-width="2" />
+              <circle cx="164" cy="118" r="10" fill="#14b8a6" stroke="#fff" stroke-width="2" />
+              <circle cx="206" cy="126" r="10" fill="#ec4899" stroke="#fff" stroke-width="2" />
+              <circle cx="144" cy="144" r="10" fill="#6366f1" stroke="#fff" stroke-width="2" />
+              <circle cx="178" cy="145" r="10" fill="#84cc16" stroke="#fff" stroke-width="2" />
+            </svg>
+          </div>
+
+          <div class="bg-white/85 border border-emerald-200 rounded-2xl p-3.5 w-full text-xs sm:text-sm text-slate-700">
+            <span class="font-bold text-emerald-700">Tahukah kamu?</span> Buah Roh bukanlah hasil usaha kita sendiri, melainkan buah yang bertumbuh ketika kita taat dan dipimpin oleh <strong>Roh Kudus</strong>.
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- LAYAR 2: PERMAINAN AKTIF -->
+    <main id="screenPlay" class="hidden flex-1 flex flex-col gap-4">
+      <!-- Kartu Skenario Cerita Aktif -->
+      <div class="bg-white/95 backdrop-blur border-2 border-emerald-200 rounded-3xl p-4 sm:p-5 shadow-md">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <span id="scenarioCategoryBadge" class="bg-emerald-100 text-emerald-800 text-xs font-bold px-3 py-1 rounded-full">
+              Situasi Sekolah
+            </span>
+            <span id="scenarioModeBadge" class="bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full">
+              Mode Kebun
+            </span>
+          </div>
+          <div class="text-xs font-semibold text-slate-500">
+            Cari Buah Roh yang sesuai: <strong id="targetHintName" class="text-emerald-700">???</strong>
+          </div>
+        </div>
+        <p id="scenarioText" class="text-slate-800 text-sm sm:text-lg font-medium leading-relaxed">
+          Memuat cerita...
+        </p>
+      </div>
+
+      <!-- AREA MODE A: TANGKAP DI KEBUN (CANVAS + KONTROL SENTUH/TOMBOL) -->
+      <div id="gardenModeContainer" class="hidden flex-1 flex flex-col bg-white/90 border-2 border-emerald-300 rounded-3xl shadow-md overflow-hidden">
+        <!-- Wadah Canvas Responsif -->
+        <div class="relative w-full h-[340px] sm:h-[400px] bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-100">
+          <canvas id="gardenCanvas"></canvas>
+          <!-- Overlay kecil petunjuk di dalam canvas -->
+          <div class="pointer-events-none absolute top-3 left-3 bg-white/85 backdrop-blur text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-xl border border-emerald-200 shadow-sm">
+            Geser layar / klik buah / pakai tombol panah untuk menangkap Buah Roh yang tepat!
+          </div>
+        </div>
+
+        <!-- Bar Tombol Kontrol di Bawah Canvas (Mudah di HP maupun Desktop) -->
+        <div class="bg-emerald-50/90 border-t border-emerald-200 p-3 flex flex-wrap items-center justify-center gap-3">
+          <button type="button" id="btnMoveLeft" class="game-btn bg-white hover:bg-emerald-100 text-emerald-800 border-2 border-emerald-300 font-bold px-5 py-3 rounded-2xl shadow-sm flex items-center gap-2 cursor-pointer" aria-label="Gerak ke kiri">
+            <span>⬅️</span>
+            <span class="text-sm">Kiri</span>
+          </button>
+          <button type="button" id="btnMoveRight" class="game-btn bg-white hover:bg-emerald-100 text-emerald-800 border-2 border-emerald-300 font-bold px-5 py-3 rounded-2xl shadow-sm flex items-center gap-2 cursor-pointer" aria-label="Gerak ke kanan">
+            <span class="text-sm">Kanan</span>
+            <span>➡️</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- AREA MODE B: TANTANGAN CERITA (PILIHAN BUAH ROH INTERAKTIF) -->
+      <div id="quizModeContainer" class="hidden flex-1 flex flex-col justify-between bg-white/95 border-2 border-amber-200 rounded-3xl p-4 sm:p-6 shadow-md">
+        <div>
+          <div class="text-sm font-bold text-slate-700 mb-3">
+            Pilih Buah Roh yang paling tepat untuk menjawab cerita di atas:
+          </div>
+          <div id="quizChoicesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <!-- Tombol pilihan buah dibuat oleh JS -->
+          </div>
+        </div>
+
+        <!-- Kotak Umpan Balik & Renungan Ayat setelah memilih -->
+        <div id="feedbackPanel" class="hidden mt-5 bg-emerald-50 border-2 border-emerald-300 rounded-2xl p-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div id="feedbackTitle" class="font-display text-lg font-bold text-emerald-800"></div>
+              <p id="feedbackExplanation" class="text-sm text-slate-700 mt-1 leading-relaxed"></p>
+            </div>
+            <button id="btnNextRound" type="button" onclick="nextRound()" class="game-btn shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm px-5 py-3 rounded-2xl shadow-[0_4px_0_#065f46] cursor-pointer">
+              Lanjut Cerita ➡️
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- LAYAR 3: HASIL & REFLEKSI AKHIR -->
+    <main id="screenSummary" class="hidden flex-1 flex items-center justify-center">
+      <div class="w-full max-w-2xl bg-white/95 backdrop-blur border-2 border-emerald-200 rounded-3xl p-6 sm:p-8 shadow-xl text-center">
+        <div class="text-5xl mb-2 animate-float">🏆</div>
+        <div class="inline-block bg-amber-100 text-amber-800 text-xs font-bold px-3 py-1 rounded-full mb-2">
+          Misi Selesai!
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-800 mb-2">
+          Hebat! Kamu Sudah Belajar Menumbuhkan Buah Roh
+        </h2>
+        <p class="text-slate-600 text-sm sm:text-base mb-6">
+          Mari lihat capaian belajarmu dan terus praktikkan kebaikan Roh Kudus setiap hari.
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 mb-6">
+          <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+            <div class="text-xs font-bold uppercase text-amber-700">Total Poin Berkat</div>
+            <div id="finalScore" class="text-3xl font-bold text-amber-900 font-display mt-1">0</div>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+            <div class="text-xs font-bold uppercase text-emerald-700">Ronde Tuntas</div>
+            <div id="finalRounds" class="text-3xl font-bold text-emerald-900 font-display mt-1">0 / 6</div>
+          </div>
+        </div>
+
+        <!-- Daftar Buah Roh yang berhasil dikenali -->
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 mb-6 text-left">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-2.5">
+            Buah Roh yang Sudah Kamu Pelajari di Sesi Ini:
+          </div>
+          <div id="summaryFruitsList" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+          <button type="button" onclick="restartCurrentMode()" class="game-btn w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-3.5 rounded-2xl shadow-[0_4px_0_#065f46] cursor-pointer">
+            🔄 Main Lagi
+          </button>
+          <button type="button" onclick="goToMenu()" class="game-btn w-full sm:w-auto bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold px-6 py-3.5 rounded-2xl shadow-[0_4px_0_#b45309] cursor-pointer">
+            🏠 Kembali ke Menu
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- MODAL KAMUS 9 BUAH ROH -->
+    <div id="guideModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="guideModalTitle">
+      <div class="bg-white border-2 border-emerald-200 rounded-3xl max-w-3xl w-full max-h-[85vh] overflow-y-auto p-5 sm:p-6 shadow-2xl">
+        <div class="flex items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-4">
+          <div>
+            <h3 id="guideModalTitle" class="text-xl sm:text-2xl font-bold text-slate-800">
+              🍎 9 Buah Roh (Galatia 5:22–23)
+            </h3>
+            <p class="text-xs sm:text-sm text-slate-500">
+              Kenali arti setiap Buah Roh bagi anak kelas 5 SD
+            </p>
+          </div>
+          <button type="button" onclick="closeGuideModal()" class="game-btn bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-3.5 py-2 rounded-xl text-sm cursor-pointer">
+            Tutup ✕
+          </button>
+        </div>
+
+        <div id="guideCardsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <!-- Diisi otomatis lewat JS -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * DATA UTAMA: 9 BUAH ROH (GALATIA 5:22-23) & SKENARIO KEHIDUPAN KELAS 5
+     * =========================================================================
+     */
+    const FRUITS_OF_SPIRIT = [
+      {
+        id: 'kasih',
+        name: 'Kasih',
+        color: '#ef4444',
+        badgeBg: 'bg-red-100 text-red-800 border-red-200',
+        emoji: '🍓',
+        meaning: 'Peduli, mau berbagi, dan menyayangi sesama teman tanpa pilih kasih.'
+      },
+      {
+        id: 'sukacita',
+        name: 'Sukacita',
+        color: '#eab308',
+        badgeBg: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+        emoji: '🍋',
+        meaning: 'Hati yang bersyukur dan gembira karena penyertaan Tuhan meski ada tantangan.'
+      },
+      {
+        id: 'damai_sejahtera',
+        name: 'Damai Sejahtera',
+        color: '#0ea5e9',
+        badgeBg: 'bg-sky-100 text-sky-800 border-sky-200',
+        emoji: '🫐',
+        meaning: 'Membawa ketenangan, rukun, dan mendamaikan saat terjadi perselisihan.'
+      },
+      {
+        id: 'kesabaran',
+        name: 'Kesabaran',
+        color: '#a855f7',
+        badgeBg: 'bg-purple-100 text-purple-800 border-purple-200',
+        emoji: '🍇',
+        meaning: 'Sanggup menunggu giliran dan tidak cepat marah saat proses berjalan lambat.'
+      },
+      {
+        id: 'kemurahan',
+        name: 'Kemurahan',
+        color: '#f97316',
+        badgeBg: 'bg-orange-100 text-orange-800 border-orange-200',
+        emoji: '🍊',
+        meaning: 'Suka memberi bantuan dengan tulus dan murah hati kepada yang membutuhkan.'
+      },
+      {
+        id: 'kebaikan',
+        name: 'Kebaikan',
+        color: '#10b981',
+        badgeBg: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        emoji: '🍏',
+        meaning: 'Melakukan tindakan yang benar, jujur, dan bermanfaat bagi orang lain.'
+      },
+      {
+        id: 'kesetiaan',
+        name: 'Kesetiaan',
+        color: '#6366f1',
+        badgeBg: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+        emoji: 'plum',
+        displayEmoji: '🍒',
+        meaning: 'Dapat dipercaya, menepati janji, dan tekun menyelesaikan tanggung jawab.'
+      },
+      {
+        id: 'kelemahlembutan',
+        name: 'Kelemahlembutan',
+        color: '#ec4899',
+        badgeBg: 'bg-pink-100 text-pink-800 border-pink-200',
+        emoji: '🍑',
+        meaning: 'Bertutur kata sopan, rendah hati, dan tidak kasar saat menasihati atau menanggap.'
+      },
+      {
+        id: 'penguasaan_diri',
+        name: 'Penguasaan Diri',
+        color: '#14b8a6',
+        badgeBg: 'bg-teal-100 text-teal-800 border-teal-200',
+        emoji: '🥝',
+        meaning: 'Mampu mengendalikan emosi, keinginan berlebihan, dan waktu bermain gadget.'
+      }
+    ];
+
+    const SCENARIOS = [
+      {
+        category: 'Di Sekolah',
+        text: 'Dito lupa membawa pensil warna saat pelajaran Seni Budaya. Sinta melihatnya dan meminjamkan pensil warnanya dengan senang hati.',
+        targetId: 'kemurahan',
+        explanation: 'Meminjamkan barang dan membantu teman yang kekurangan adalah wujud kemurahan hati.'
+      },
+      {
+        category: 'Saat Bermain',
+        text: 'Antrean perosotan cukup panjang saat jam istirahat. Edo menunggu gilirannya dengan tertib tanpa mendorong teman di depannya.',
+        targetId: 'kesabaran',
+        explanation: 'Menunggu giliran dengan tenang tanpa marah menunjukkan buah kesabaran.'
+      },
+      {
+        category: 'Pertemanan',
+        text: 'Raka dan Beni berselisih paham karena salah sangka soal tugas kelompok. Tio datang dan membantu mereka saling memaafkan agar rukun kembali.',
+        targetId: 'damai_sejahtera',
+        explanation: 'Menjadi pembawa rukun dan menenangkan suasana adalah tanda damai sejahtera.'
+      },
+      {
+        category: 'Di Rumah',
+        text: 'Nadia sudah berjanji kepada Ibu untuk merapikan meja belajar sebelum bermain gawai. Ia menepati janjinya setiap hari.',
+        targetId: 'kesetiaan',
+        explanation: 'Menepati janji dan dapat dipercaya merupakan bagian dari kesetiaan.'
+      },
+      {
+        category: 'Waktu Belajar',
+        text: 'Lomba menyanyi di sekolah belum berhasil meraih juara satu, tetapi Melly tetap tersenyum dan bersyukur karena sudah bernyanyi dengan sungguh-sungguh.',
+        targetId: 'sukacita',
+        explanation: 'Sukacita membuat kita tetap bersyukur dan berpengharapan dalam segala keadaan.'
+      },
+      {
+        category: 'Mengatur Diri',
+        text: 'Saat bermain game di tablet sudah mencapai batas 30 menit, Jovan langsung menyudahinya dan mulai mengerjakan PR.',
+        targetId: 'penguasaan_diri',
+        explanation: 'Menghentikan permainan tepat waktu untuk mengerjakan tugas adalah penguasaan diri.'
+      },
+      {
+        category: 'Kepedulian',
+        text: 'Seorang siswa baru dari luar kota merasa malu dan duduk sendiri di kantin. Timi menghampirinya, mengajak duduk bersama, dan memperkenalkannya kepada teman lain.',
+        targetId: 'kasih',
+        explanation: 'Mengasihi berarti merangkul siapa saja tanpa membeda-bedakan.'
+      },
+      {
+        category: 'Cara Berbicara',
+        text: 'Ketika temannya salah menjawab pertanyaan guru, Yosua tidak menertawakan, melainkan menjelaskan ulang dengan suara lembut dan sopan.',
+        targetId: 'kelemahlembutan',
+        explanation: 'Kelemahlembutan tampak dari sikap ramah dan perkataan yang tidak menyakitkan.'
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * STATE APLIKASI & EFEK SUARA (TONE.JS)
+     * =========================================================================
+     */
+    const gameState = {
+      mode: 'garden', // 'garden' | 'quiz'
+      score: 0,
+      lives: 3,
+      roundIndex: 0,
+      totalRounds: 6,
+      sessionScenarios: [],
+      learnedFruitIds: new Set(),
+      soundEnabled: true,
+      isRoundResolved: false,
+      // State khusus mode kebun (canvas)
+      basketX: 0.5, // posisi ternormalisasi 0..1
+      moveDir: 0,   // -1 kiri, 0 diam, 1 kanan
+      fallingItems: [],
+      spawnTimer: 0,
+      animFrameId: null,
+      lastTimestamp: 0
+    };
+
+    let synthCorrect = null;
+    let synthWrong = null;
+
+    function initAudio() {
+      try {
+        if (!synthCorrect && window.Tone) {
+          synthCorrect = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.01, decay: 0.15, sustain: 0.1, release: 0.25 }
+          }).toDestination();
+        }
+        if (!synthWrong && window.Tone) {
+          synthWrong = new Tone.Synth({
+            oscillator: { type: 'sawtooth' },
+            envelope: { attack: 0.01, decay: 0.2, sustain: 0.05, release: 0.2 }
+          }).toDestination();
+        }
+      } catch (err) {
+        console.warn('Audio tidak dapat diinisialisasi:', err);
+      }
+    }
+
+    async function playSound(type) {
+      if (!gameState.soundEnabled || !window.Tone) return;
+      try {
+        initAudio();
+        if (Tone.context.state !== 'running') {
+          await Tone.start();
+        }
+        const now = Tone.now();
+        if (type === 'correct' && synthCorrect) {
+          synthCorrect.triggerAttackRelease(['C5', 'E5', 'G5'], '8n', now);
+        } else if (type === 'wrong' && synthWrong) {
+          synthWrong.triggerRelease ? null : null;
+          synthWrong.triggerAttackRelease('A2', '16n', now);
+        } else if (type === 'win' && synthCorrect) {
+          synthCorrect.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '8n', now);
+        }
+      } catch (err) {
+        // Mengabaikan error audio bila diblokir browser
+      }
+    }
+
+    function toggleSound() {
+      gameState.soundEnabled = !gameState.soundEnabled;
+      document.getElementById('soundIcon').textContent = gameState.soundEnabled ? '🔊' : '🔇';
+      document.getElementById('soundLabel').textContent = gameState.soundEnabled ? 'Suara Aktif' : 'Suara Mati';
+      if (gameState.soundEnabled) playSound('correct');
+    }
+
+    /**
+     * =========================================================================
+     * UTILITAS UI & RENDER AWAL
+     * =========================================================================
+     */
+    function getFruitIcon(fruit) {
+      return fruit.displayEmoji || fruit.emoji;
+    }
+
+    function showBanner(text, variant = 'info') {
+      const banner = document.getElementById('messageBanner');
+      const bannerText = document.getElementById('messageBannerText');
+      banner.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300', 'text-emerald-900', 'bg-rose-50', 'border-rose-300', 'text-rose-900', 'bg-sky-50', 'border-sky-300', 'text-sky-900');
+
+      if (variant === 'success') {
+        banner.classList.add('bg-emerald-50', 'border-emerald-300', 'text-emerald-900');
+      } else if (variant === 'error') {
+        banner.classList.add('bg-rose-50', 'border-rose-300', 'text-rose-900');
+      } else {
+        banner.classList.add('bg-sky-50', 'border-sky-300', 'text-sky-900');
+      }
+
+      bannerText.innerHTML = text;
+    }
+
+    function hideBanner() {
+      document.getElementById('messageBanner').classList.add('hidden');
+    }
+
+    function populateStaticLists() {
+      // Chip di menu utama
+      const chipsContainer = document.getElementById('menuFruitChips');
+      chipsContainer.innerHTML = FRUITS_OF_SPIRIT.map((f) => `
+        <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full border ${f.badgeBg}">
+          <span>${getFruitIcon(f)}</span>
+          <span>${f.name}</span>
+        </span>
+      `).join('');
+
+      // Kartu kamus di modal
+      const guideGrid = document.getElementById('guideCardsGrid');
+      guideGrid.innerHTML = FRUITS_OF_SPIRIT.map((f) => `
+        <div class="border rounded-2xl p-3.5 bg-white shadow-xs flex flex-col gap-1.5" style="border-color: ${f.color}44;">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">${getFruitIcon(f)}</span>
+            <h4 class="font-display font-bold text-base text-slate-800">${f.name}</h4>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">${f.meaning}</p>
+        </div>
+      `).join('');
+    }
+
+    function openGuideModal() {
+      document.getElementById('guideModal').classList.remove('hidden');
+    }
+
+    function closeGuideModal() {
+      document.getElementById('guideModal').classList.add('hidden');
+    }
+
+    /**
+     * =========================================================================
+     * NAVIGASI LAYAR & ALUR PERMAINAN
+     * =========================================================================
+     */
+    function switchScreen(screenId) {
+      ['screenMenu', 'screenPlay', 'screenSummary'].forEach((id) => {
+        document.getElementById(id).classList.toggle('hidden', id !== screenId);
+      });
+      document.getElementById('hudBar').classList.toggle('hidden', screenId !== 'screenPlay');
+      if (screenId !== 'screenPlay') {
+        stopGardenLoop();
+      }
+    }
+
+    function goToMenu() {
+      hideBanner();
+      switchScreen('screenMenu');
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function startGame(mode) {
+      hideBanner();
+      gameState.mode = mode;
+      gameState.score = 0;
+      gameState.lives = 3;
+      gameState.roundIndex = 0;
+      gameState.learnedFruitIds = new Set();
+      gameState.sessionScenarios = shuffleArray(SCENARIOS).slice(0, gameState.totalRounds);
+
+      switchScreen('screenPlay');
+
+      const isGarden = mode === 'garden';
+      document.getElementById('gardenModeContainer').classList.toggle('hidden', !isGarden);
+      document.getElementById('quizModeContainer').classList.toggle('hidden', isGarden);
+      document.getElementById('scenarioModeBadge').textContent = isGarden ? 'Mode Tangkap Kebun' : 'Mode Tantangan Cerita';
+
+      loadRound();
+
+      if (isGarden) {
+        resizeCanvas();
+        startGardenLoop();
+      }
+    }
+
+    function restartCurrentMode() {
+      startGame(gameState.mode);
+    }
+
+    function updateHud() {
+      document.getElementById('hudScore').textContent = gameState.score;
+      document.getElementById('hudCollected').textContent = `${gameState.learnedFruitIds.size} / 9`;
+      document.getElementById('hudLives').textContent = '❤️'.repeat(Math.max(0, gameState.lives)) || '💔';
+      document.getElementById('hudRound').textContent = `${Math.min(gameState.roundIndex + 1, gameState.totalRounds)} / ${gameState.totalRounds}`;
+    }
+
+    function loadRound() {
+      gameState.isRoundResolved = false;
+      const scenario = gameState.sessionScenarios[gameState.roundIndex];
+      const targetFruit = FRUITS_OF_SPIRIT.find((f) => f.id === scenario.targetId);
+
+      document.getElementById('scenarioCategoryBadge').textContent = `📍 ${scenario.category}`;
+      document.getElementById('scenarioText').textContent = scenario.text;
+      // Pada mode kuis kita sembunyikan nama buah agar menantang; pada mode kebun kita tampilkan nama buah target
+      document.getElementById('targetHintName').textContent =
+        gameState.mode === 'garden' ? `${getFruitIcon(targetFruit)} ${targetFruit.name}` : 'Pilih di bawah ini';
+
+      updateHud();
+
+      if (gameState.mode === 'quiz') {
+        document.getElementById('feedbackPanel').classList.add('hidden');
+        renderQuizChoices(targetFruit, scenario);
+      } else {
+        // Reset item jatuh pada mode kebun
+        gameState.fallingItems = [];
+        gameState.spawnTimer = 0.25;
+        spawnGardenBatch(targetFruit.id);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODE B: TANTANGAN CERITA (KUIS REFLEKTIF)
+     * =========================================================================
+     */
+    function renderQuizChoices(targetFruit, scenario) {
+      const grid = document.getElementById('quizChoicesGrid');
+      const distractors = shuffleArray(FRUITS_OF_SPIRIT.filter((f) => f.id !== targetFruit.id)).slice(0, 5);
+      const options = shuffleArray([targetFruit, ...distractors]);
+
+      grid.innerHTML = '';
+      options.forEach((fruit) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'game-btn bg-white hover:bg-emerald-50/70 border-2 border-slate-200 hover:border-emerald-400 rounded-2xl p-3.5 text-left shadow-xs flex items-start gap-3 cursor-pointer';
+        btn.innerHTML = `
+          <span class="text-2xl shrink-0 mt-0.5">${getFruitIcon(fruit)}</span>
+          <div>
+            <div class="font-display font-bold text-slate-800 text-base">${fruit.name}</div>
+            <div class="text-xs text-slate-500 leading-snug mt-0.5">${fruit.meaning}</div>
+          </div>
+        `;
+        btn.addEventListener('click', () => handleQuizAnswer(btn, fruit, targetFruit, scenario));
+        grid.appendChild(btn);
+      });
+    }
+
+    function handleQuizAnswer(clickedBtn, chosenFruit, targetFruit, scenario) {
+      if (gameState.isRoundResolved) return;
+
+      const feedbackPanel = document.getElementById('feedbackPanel');
+      const feedbackTitle = document.getElementById('feedbackTitle');
+      const feedbackExplanation = document.getElementById('feedbackExplanation');
+
+      if (chosenFruit.id === targetFruit.id) {
+        gameState.isRoundResolved = true;
+        gameState.score += 100;
+        gameState.learnedFruitIds.add(targetFruit.id);
+        updateHud();
+        playSound('correct');
+
+        clickedBtn.classList.remove('border-slate-200', 'bg-white');
+        clickedBtn.classList.add('border-emerald-500', 'bg-emerald-100');
+
+        // Kunci tombol lain agar tidak diklik ulang
+        document.querySelectorAll('#quizChoicesGrid button').forEach((b) => {
+          b.disabled = true;
+          b.classList.add('opacity-75');
+        });
+        clickedBtn.classList.remove('opacity-75');
+
+        feedbackPanel.classList.remove('hidden', 'bg-rose-50', 'border-rose-300');
+        feedbackPanel.classList.add('bg-emerald-50', 'border-emerald-300');
+        feedbackTitle.className = 'font-display text-lg font-bold text-emerald-800';
+        feedbackTitle.textContent = `🎉 Tepat Sekali! Itu Buah ${targetFruit.name} (+100 Poin)`;
+        feedbackExplanation.textContent = scenario.explanation;
+      } else {
+        gameState.lives -= 1;
+        updateHud();
+        playSound('wrong');
+
+        clickedBtn.classList.remove('border-slate-200');
+        clickedBtn.classList.add('border-rose-400', 'bg-rose-50', 'animate-shake');
+        setTimeout(() => clickedBtn.classList.remove('animate-shake'), 400);
+
+        feedbackPanel.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-300');
+        feedbackPanel.classList.add('bg-rose-50', 'border-rose-300');
+        feedbackTitle.className = 'font-display text-lg font-bold text-rose-800';
+        feedbackTitle.textContent = `Belum tepat (${chosenFruit.name}). Coba baca ulang ceritanya!`;
+        feedbackExplanation.textContent = 'Perhatikan sikap utama tokoh dalam cerita di atas. Semangatmu berkurang 1 ❤️.';
+
+        if (gameState.lives <= 0) {
+          gameState.isRoundResolved = true;
+          setTimeout(() => finishGame(), 900);
+        }
+      }
+    }
+
+    function nextRound() {
+      gameState.roundIndex += 1;
+      if (gameState.roundIndex >= gameState.totalRounds) {
+        finishGame();
+      } else {
+        loadRound();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * MODE A: TANGKAP DI KEBUN (HTML5 CANVAS)
+     * =========================================================================
+     */
+    const canvas = document.getElementById('gardenCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const rect = parent.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(260, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener('resize', () => {
+      if (!document.getElementById('screenPlay').classList.contains('hidden') && gameState.mode === 'garden') {
+        resizeCanvas();
+      }
+    });
+
+    function spawnGardenBatch(targetId) {
+      const width = canvas.clientWidth || 600;
+      const targetFruit = FRUITS_OF_SPIRIT.find((f) => f.id === targetId);
+      const others = shuffleArray(FRUITS_OF_SPIRIT.filter((f) => f.id !== targetId)).slice(0, 2);
+      const batchFruits = shuffleArray([targetFruit, ...others]);
+
+      batchFruits.forEach((fruit, idx) => {
+        const laneX = width * (0.2 + idx * 0.3 + (Math.random() * 0.08 - 0.04));
+        gameState.fallingItems.push({
+          fruit,
+          isTarget: fruit.id === targetId,
+          x: Math.max(44, Math.min(width - 44, laneX)),
+          y: -30 - idx * 55,
+          radius: 26,
+          speed: 78 + Math.random() * 28 + gameState.roundIndex * 6
+        });
+      });
+    }
+
+    function startGardenLoop() {
+      stopGardenLoop();
+      gameState.lastTimestamp = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - gameState.lastTimestamp) / 1000);
+        gameState.lastTimestamp = now;
+        updateGarden(dt);
+        drawGarden();
+        gameState.animFrameId = requestAnimationFrame(loop);
+      }
+      gameState.animFrameId = requestAnimationFrame(loop);
+    }
+
+    function stopGardenLoop() {
+      if (gameState.animFrameId) {
+        cancelAnimationFrame(gameState.animFrameId);
+        gameState.animFrameId = null;
+      }
+    }
+
+    function updateGarden(dt) {
+      if (gameState.isRoundResolved) return;
+      const width = canvas.clientWidth || 600;
+      const height = canvas.clientHeight || 360;
+
+      // Gerakan keranjang dari tombol atau keyboard
+      if (gameState.moveDir !== 0) {
+        gameState.basketX += gameState.moveDir * dt * 0.72;
+        gameState.basketX = Math.max(0.12, Math.min(0.88, gameState.basketX));
+      }
+
+      const basketPixelX = gameState.basketX * width;
+      const basketPixelY = height - 44;
+      const basketHalfW = 48;
+
+      const currentScenario = gameState.sessionScenarios[gameState.roundIndex];
+      const targetId = currentScenario.targetId;
+
+      gameState.spawnTimer -= dt;
+      if (gameState.spawnTimer <= 0 && gameState.fallingItems.length < 5) {
+        spawnGardenBatch(targetId);
+        gameState.spawnTimer = 1.65;
+      }
+
+      for (let i = gameState.fallingItems.length - 1; i >= 0; i--) {
+        const item = gameState.fallingItems[i];
+        item.y += item.speed * dt;
+
+        // Deteksi tangkapan oleh keranjang
+        const hitX = Math.abs(item.x - basketPixelX) < basketHalfW + item.radius * 0.55;
+        const hitY = Math.abs(item.y - basketPixelY) < 28;
+
+        if (hitX && hitY) {
+          gameState.fallingItems.splice(i, 1);
+          if (item.isTarget) {
+            onGardenTargetCaught(currentScenario);
+            return;
+          } else {
+            onGardenWrongCaught(item.fruit);
+            if (gameState.lives <= 0) return;
+          }
+          continue;
+        }
+
+        // Hapus item yang melewati dasar kebun
+        if (item.y > height + 36) {
+          gameState.fallingItems.splice(i, 1);
+        }
+      }
+    }
+
+    function onGardenTargetCaught(scenario) {
+      gameState.isRoundResolved = true;
+      gameState.score += 120;
+      gameState.learnedFruitIds.add(scenario.targetId);
+      updateHud();
+      playSound('correct');
+      showBanner(`🎉 Berhasil! ${scenario.explanation}`, 'success');
+
+      setTimeout(() => {
+        hideBanner();
+        gameState.roundIndex += 1;
+        if (gameState.roundIndex >= gameState.totalRounds) {
+          finishGame();
+        } else {
+          loadRound();
+        }
+      }, 1500);
+    }
+
+    function onGardenWrongCaught(fruit) {
+      gameState.lives -= 1;
+      updateHud();
+      playSound('wrong');
+      showBanner(`Buah <strong>${fruit.name}</strong> belum cocok untuk cerita ini. Coba lagi! (-1 ❤️)`, 'error');
+
+      if (gameState.lives <= 0) {
+        setTimeout(() => finishGame(), 700);
+      }
+    }
+
+    function drawGarden() {
+      const width = canvas.clientWidth || 600;
+      const height = canvas.clientHeight || 360;
+
+      ctx.clearRect(0, 0, width, height);
+
+      // Rumput bawah kebun
+      ctx.fillStyle = '#86efac';
+      ctx.fillRect(0, height - 22, width, 22);
+      ctx.fillStyle = '#4ade80';
+      ctx.fillRect(0, height - 12, width, 12);
+
+      // Gambar buah yang jatuh + label nama buahnya agar edukatif
+      gameState.fallingItems.forEach((item) => {
+        // Lingkaran latar buah
+        ctx.beginPath();
+        ctx.arc(item.x, item.y, item.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = item.fruit.color;
+        ctx.stroke();
+
+        // Emoji buah
+        ctx.font = '24px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(getFruitIcon(item.fruit), item.x, item.y - 1);
+
+        // Label nama buah di bawah lingkaran
+        ctx.font = 'bold 11px Inter, sans-serif';
+        const labelW = ctx.measureText(item.fruit.name).width + 12;
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.beginPath();
+        ctx.roundRect(item.x - labelW / 2, item.y + item.radius + 3, labelW, 17, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#1e293b';
+        ctx.fillText(item.fruit.name, item.x, item.y + item.radius + 12);
+      });
+
+      // Gambar Keranjang Penangkap
+      const bx = gameState.basketX * width;
+      const by = height - 44;
+      const bw = 92;
+      const bh = 34;
+
+      ctx.save();
+      ctx.fillStyle = '#b45309';
+      ctx.beginPath();
+      ctx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, [6, 6, 18, 18]);
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#78350f';
+      ctx.stroke();
+
+      // Garis anyaman keranjang
+      ctx.strokeStyle = '#fcd34d';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx - bw / 2 + 8, by - 2);
+      ctx.lineTo(bx + bw / 2 - 8, by - 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px Fredoka, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('KERANJANG', bx, by + 6);
+      ctx.restore();
+    }
+
+    // Kontrol sentuh/klik pada canvas untuk menggeser keranjang
+    function updateBasketFromClientX(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const rel = (clientX - rect.left) / rect.width;
+      gameState.basketX = Math.max(0.12, Math.min(0.88, rel));
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      updateBasketFromClientX(e.clientX);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.buttons > 0 || e.pointerType === 'touch') {
+        updateBasketFromClientX(e.clientX);
+      }
+    });
+
+    // Kontrol tombol Kiri / Kanan
+    const btnLeft = document.getElementById('btnMoveLeft');
+    const btnRight = document.getElementById('btnMoveRight');
+
+    ['mousedown', 'touchstart'].forEach((evt) => {
+      btnLeft.addEventListener(evt, (e) => { e.preventDefault(); gameState.moveDir = -1; });
+      btnRight.addEventListener(evt, (e) => { e.preventDefault(); gameState.moveDir = 1; });
+    });
+
+    ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach((evt) => {
+      btnLeft.addEventListener(evt, () => { if (gameState.moveDir === -1) gameState.moveDir = 0; });
+      btnRight.addEventListener(evt, () => { if (gameState.moveDir === 1) gameState.moveDir = 0; });
+    });
+
+    // Kontrol papan ketik panah kiri/kanan
+    window.addEventListener('keydown', (e) => {
+      if (gameState.mode !== 'garden' || document.getElementById('screenPlay').classList.contains('hidden')) return;
+      if (e.key === 'ArrowLeft') gameState.moveDir = -1;
+      if (e.key === 'ArrowRight') gameState.moveDir = 1;
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'ArrowLeft' && gameState.moveDir === -1) gameState.moveDir = 0;
+      if (e.key === 'ArrowRight' && gameState.moveDir === 1) gameState.moveDir = 0;
+    });
+
+    /**
+     * =========================================================================
+     * LAYAR RINGKASAN AKHIR
+     * =========================================================================
+     */
+    function finishGame() {
+      stopGardenLoop();
+      hideBanner();
+      switchScreen('screenSummary');
+      playSound('win');
+
+      const completedRounds = gameState.lives <= 0
+        ? Math.max(0, gameState.roundIndex)
+        : gameState.totalRounds;
+
+      document.getElementById('finalScore').textContent = gameState.score;
+      document.getElementById('finalRounds').textContent = `${completedRounds} / ${gameState.totalRounds}`;
+
+      const listEl = document.getElementById('summaryFruitsList');
+      if (gameState.learnedFruitIds.size === 0) {
+        listEl.innerHTML = '<span class="text-xs text-slate-500">Belum ada buah yang terkumpul penuh. Ayo coba lagi!</span>';
+      } else {
+        const learnedFruits = FRUITS_OF_SPIRIT.filter((f) => gameState.learnedFruitIds.has(f.id));
+        listEl.innerHTML = learnedFruits.map((f) => `
+          <span class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-xl border ${f.badgeBg}">
+            <span>${getFruitIcon(f)}</span>
+            <span>${f.name}</span>
+          </span>
+        `).join('');
+      }
+    }
+
+    // Inisialisasi awal saat halaman siap
+    window.addEventListener('DOMContentLoaded', () => {
+      populateStaticLists();
+      switchScreen('screenMenu');
+    });
+  </script>
+</body>
+</html>
